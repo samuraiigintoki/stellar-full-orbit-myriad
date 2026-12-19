@@ -1,25 +1,28 @@
-# Rust / Soroban
-contracts/target/
-target/
-**/*.rs.bk
-
-# Node
+# Node.js dependencies
 node_modules/
-dist/
-*.tsbuildinfo
+npm-debug.log
+yarn-error.log
+yarn-debug.log
+pnpm-debug.log
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
 
-# local env (never commit secrets)
-.env
-.env.*
-!.env.example
+# Build artefacts
+target/
+artifacts/
+deployments/
+*.wasm
+*.bin
+*.o
+*.d
+*.rmeta
+*.json
 
-# demo output
-demo-out/
+# OS / editor junk
+.DS_Store
+Thumbs.db
 *.log
 
-# agent working files
-.agent/
-.opencode/
-
-# OS
-.DS_Store
+# Environment files (if any)
+.env*
