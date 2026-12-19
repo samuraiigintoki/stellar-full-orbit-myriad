@@ -457,12 +457,18 @@ fn owner_of_read_refreshes_instance_and_owner_ttl() {
     let owner_before = env.as_contract(&cid, || {
         env.storage().persistent().get_ttl(&DataKey::Owner(7))
     });
+    let credit_before = env.as_contract(&cid, || {
+        env.storage().persistent().get_ttl(&DataKey::Credit(7))
+    });
 
     assert_eq!(client.owner_of(&7), Some(owner));
 
     let instance_after = env.as_contract(&cid, || env.storage().instance().get_ttl());
     let owner_after = env.as_contract(&cid, || {
         env.storage().persistent().get_ttl(&DataKey::Owner(7))
+    });
+    let credit_after = env.as_contract(&cid, || {
+        env.storage().persistent().get_ttl(&DataKey::Credit(7))
     });
     assert!(
         instance_after > instance_before,
@@ -475,6 +481,12 @@ fn owner_of_read_refreshes_instance_and_owner_ttl() {
         "owner TTL not refreshed: {} -> {}",
         owner_before,
         owner_after
+    );
+    assert!(
+        credit_after > credit_before,
+        "credit TTL not refreshed with owner read: {} -> {}",
+        credit_before,
+        credit_after
     );
 }
 
@@ -493,12 +505,18 @@ fn credit_of_read_refreshes_instance_and_credit_ttl() {
     let credit_before = env.as_contract(&cid, || {
         env.storage().persistent().get_ttl(&DataKey::Credit(7))
     });
+    let owner_before = env.as_contract(&cid, || {
+        env.storage().persistent().get_ttl(&DataKey::Owner(7))
+    });
 
     assert_eq!(client.credit_of(&7), 500);
 
     let instance_after = env.as_contract(&cid, || env.storage().instance().get_ttl());
     let credit_after = env.as_contract(&cid, || {
         env.storage().persistent().get_ttl(&DataKey::Credit(7))
+    });
+    let owner_after = env.as_contract(&cid, || {
+        env.storage().persistent().get_ttl(&DataKey::Owner(7))
     });
     assert!(
         instance_after > instance_before,
@@ -512,4 +530,37 @@ fn credit_of_read_refreshes_instance_and_credit_ttl() {
         credit_before,
         credit_after
     );
+    assert!(
+        owner_after > owner_before,
+        "owner TTL not refreshed with credit read: {} -> {}",
+        owner_before,
+        owner_after
+    );
+}
+
+#[test]
+fn orphaned_credit_cannot_be_rebound() {
+    let env = Env::default();
+    let (_admin, token, cid, client) = setup(&env);
+    let owner = Address::generate(&env);
+    let new_owner = Address::generate(&env);
+    let payer = Address::generate(&env);
+    mint(&env, &token, &payer, 1_000);
+    client.register(&7, &owner);
+    client.deposit(&payer, MuxedAddress::new(cid.clone(), 7), &500);
+
+    // Simulate an owner entry that expired while the credit entry stayed live.
+    env.as_contract(&cid, || {
+        env.storage().persistent().remove(&DataKey::Owner(7))
+    });
+
+    assert_eq!(client.owner_of(&7), None);
+    assert_eq!(client.credit_of(&7), 500);
+    assert_eq!(
+        client.try_register(&7, &new_owner),
+        Err(Ok(Error::OrphanedCredit))
+    );
+    assert_eq!(client.owner_of(&7), None);
+    assert_eq!(client.credit_of(&7), 500);
+    assert_eq!(client.try_withdraw(&7, &1), Err(Ok(Error::UnknownId)));
 }

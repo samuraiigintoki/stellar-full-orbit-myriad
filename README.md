@@ -129,7 +129,7 @@ Requires Rust (1.84+) with the `wasm32v1-none` target and Stellar CLI 30.x.
 ```sh
 cd contracts
 stellar contract build          # -> target/wasm32v1-none/release/myriad.wasm
-cargo test -p myriad            # 17 host tests
+cargo test -p myriad            # 18 host tests
 cargo clippy -p myriad --all-targets
 cargo fmt --all -- --check
 ```
@@ -140,7 +140,7 @@ cargo fmt --all -- --check
 
 ```
 contracts/contracts/myriad/src/lib.rs   Soroban contract (#![no_std])
-contracts/contracts/myriad/src/test.rs  17 host tests (deposit/rejections/withdraw/reconcile/auth/ttl/overflow/invariant)
+contracts/contracts/myriad/src/test.rs  18 host tests (deposit/rejections/withdraw/reconcile/auth/ttl/overflow/invariant)
 sdk/src/myriad.ts                       typed client, W-address derivation, submit/unwrap helpers
 sdk/src/tx.ts                           raw deploy + plain SAC transfer to a W… address
 sdk/src/events.ts                       SAC event indexer for to_muxed_id
