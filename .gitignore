@@ -1,0 +1,25 @@
+# Rust / Soroban
+contracts/target/
+target/
+**/*.rs.bk
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# local env (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# demo output
+demo-out/
+*.log
+
+# agent working files
+.agent/
+.opencode/
+
+# OS
+.DS_Store
