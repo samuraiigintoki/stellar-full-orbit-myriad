@@ -75,6 +75,11 @@ Invariants (enforced in the contract and covered by tests):
 - `credit[id]` can never go negative; `withdraw` rejects over-credit.
 - Only `owner_of(id)` can withdraw id's credit (`owner.require_auth()`).
 - `deposit` only accepts a `W…` address whose underlying contract is Myriad, with an id.
+- `deposit` and `reconcile` only credit ids with a registered owner.
+- Deposit ids are permanent and must never be reused after assignment; the operator-side
+  allocator must enforce this before calling `register` (see `contracts/README.md`).
+- Storage TTL extension delays archival but does not prevent it; see `contracts/README.md`
+  for the verified network limits, restore steps, and the lack of an on-chain keeper.
 - The admin has no function that can move funds out; it can only attribute existing pool funds.
 
 ## How to run
@@ -124,13 +129,15 @@ const total = unwrap(await (await reader.total_credit()).result);
 
 ### Contract development
 
-Requires Rust (1.84+) with the `wasm32v1-none` target and Stellar CLI 30.x.
+Requires Rust **1.91+** (MSRV from the locked `soroban-sdk 30.1.0`; tested with Rust 1.100.1)
+with the `wasm32v1-none` target and Stellar CLI 30.x. See `contracts/README.md` for TTL and
+archival operations and deposit-id rules.
 
 ```sh
 cd contracts
 stellar contract build          # -> target/wasm32v1-none/release/myriad.wasm
 cargo test -p myriad            # 18 host tests
-cargo clippy -p myriad --all-targets
+cargo clippy -p myriad --all-targets -- -D warnings
 cargo fmt --all -- --check
 ```
 
@@ -159,4 +166,11 @@ This is a v1 focused on the deposit-address lifecycle:
 - One plain `W…` send leaves funds uncredited until `reconcile`; the demo's indexer is a single
   `getEvents` page keyed on the token contract and the Myriad address, enough to show the
   attribution path, not a production indexer.
-- Tested on Stellar testnet only.
+- Deposit ids are permanent: assign once and never reuse them, even after withdrawal,
+  account closure, or archival. The operator-side allocator/registration service must enforce
+  this before `register`; no production operator backend is in this repo, and the testnet demo
+  deploys a fresh contract with id 1 per run. See `contracts/README.md`.
+- Storage TTL extension (`100_000` threshold / `500_000` target) only delays archival. Network
+  limits were checked on 2026-12-19; see `contracts/README.md` for values, restore steps, and
+  the lack of an on-chain keeper.
+- Tested on Stellar testnet only; no mainnet deployment.
