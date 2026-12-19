@@ -45,6 +45,9 @@ pub enum Error {
     OverAllocated = 9,
     /// The credit arithmetic would overflow or underflow an i128.
     MathOverflow = 10,
+    /// The id has credited funds but no live owner; registering a new owner would
+    /// hand over funds the previous owner never withdrew.
+    OrphanedCredit = 11,
 }
 
 #[contracttype]
@@ -105,6 +108,7 @@ impl Myriad {
             .instance()
             .set(&DataKey::Config, &Config { admin, token });
         env.storage().instance().set(&DataKey::TotalCredit, &0i128);
+        Self::extend_instance(&env);
         Ok(())
     }
 
@@ -126,23 +130,22 @@ impl Myriad {
             if existing != owner {
                 return Err(Error::IdTaken);
             }
+        } else if Self::credit(env.clone(), id) != 0 {
+            return Err(Error::OrphanedCredit);
         }
         env.storage().persistent().set(&DataKey::Owner(id), &owner);
-        env.storage()
-            .persistent()
-            .extend_ttl(&DataKey::Owner(id), TTL_THRESHOLD, TTL_EXTEND_TO);
+        Self::extend_persistent(&env, id);
         Ok(())
     }
 
     pub fn owner_of(env: Env, id: u64) -> Option<Address> {
+        Self::extend_instance(&env);
         Self::owner(env, id)
     }
 
     pub fn credit_of(env: Env, id: u64) -> i128 {
-        env.storage()
-            .persistent()
-            .get::<DataKey, i128>(&DataKey::Credit(id))
-            .unwrap_or(0)
+        Self::extend_instance(&env);
+        Self::credit(env, id)
     }
 
     /// The whole pool's token balance.
@@ -176,6 +179,9 @@ impl Myriad {
         let id = to.id().ok_or(Error::NoId)?;
         from.require_auth();
         let cfg = Self::cfg(&env)?;
+        if Self::owner(env.clone(), id).is_none() {
+            return Err(Error::UnknownId);
+        }
         token::TokenClient::new(&env, &cfg.token).transfer(&from, &to, &amount);
         Self::add_credit(&env, id, amount)?;
         Deposit { id, from, amount }.publish(&env);
@@ -217,6 +223,9 @@ impl Myriad {
         }
         let cfg = Self::cfg(&env)?;
         cfg.admin.require_auth();
+        if Self::owner(env.clone(), id).is_none() {
+            return Err(Error::UnknownId);
+        }
         let total = env
             .storage()
             .instance()
@@ -234,23 +243,53 @@ impl Myriad {
     }
 
     fn cfg(env: &Env) -> Result<Config, Error> {
-        env.storage()
+        let cfg = env
+            .storage()
             .instance()
             .get::<DataKey, Config>(&DataKey::Config)
-            .ok_or(Error::NotInitialized)
+            .ok_or(Error::NotInitialized)?;
+        Self::extend_instance(env);
+        Ok(cfg)
+    }
+
+    fn extend_instance(env: &Env) {
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+    }
+
+    /// Keep `Owner(id)` and `Credit(id)` on the same expiry clock. Extending only
+    /// the entry that was read lets one outlive the other: a live credit with an
+    /// expired owner is unwithdrawable and, if rebound, payable to a new owner.
+    fn extend_persistent(env: &Env, id: u64) {
+        for key in [DataKey::Owner(id), DataKey::Credit(id)] {
+            if env.storage().persistent().has(&key) {
+                env.storage()
+                    .persistent()
+                    .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+            }
+        }
     }
 
     fn owner(env: Env, id: u64) -> Option<Address> {
-        env.storage()
+        let owner = env
+            .storage()
             .persistent()
-            .get::<DataKey, Address>(&DataKey::Owner(id))
+            .get::<DataKey, Address>(&DataKey::Owner(id))?;
+        Self::extend_persistent(&env, id);
+        Some(owner)
     }
 
     fn credit(env: Env, id: u64) -> i128 {
-        env.storage()
+        let Some(credit) = env
+            .storage()
             .persistent()
             .get::<DataKey, i128>(&DataKey::Credit(id))
-            .unwrap_or(0)
+        else {
+            return 0;
+        };
+        Self::extend_persistent(&env, id);
+        credit
     }
 
     fn add_credit(env: &Env, id: u64, amount: i128) -> Result<(), Error> {
@@ -264,9 +303,7 @@ impl Myriad {
         env.storage()
             .persistent()
             .set(&DataKey::Credit(id), &credit);
-        env.storage()
-            .persistent()
-            .extend_ttl(&DataKey::Credit(id), TTL_THRESHOLD, TTL_EXTEND_TO);
+        Self::extend_persistent(env, id);
         let total = env
             .storage()
             .instance()
@@ -275,6 +312,7 @@ impl Myriad {
             .checked_add(amount)
             .ok_or(Error::MathOverflow)?;
         env.storage().instance().set(&DataKey::TotalCredit, &total);
+        Self::extend_instance(env);
         Ok(())
     }
 
@@ -287,6 +325,7 @@ impl Myriad {
             .checked_sub(amount)
             .ok_or(Error::MathOverflow)?;
         env.storage().instance().set(&DataKey::TotalCredit, &total);
+        Self::extend_instance(env);
         Ok(())
     }
 }

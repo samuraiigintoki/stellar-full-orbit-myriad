@@ -20,7 +20,7 @@ That compiles every `cdylib` member to WASM. Artifacts land in `target/wasm32v1-
 
 Do not substitute this with `cargo build --target wasm32v1-none`. `stellar contract build` applies the flags and metadata the network expects.
 
-The `wasm32v1-none` Rust target must be installed (`rustup target add wasm32v1-none`). Rust 1.84 or newer is required for that target. Rust 1.82 and 1.83 cannot build contracts.
+The `wasm32v1-none` Rust target must be installed (`rustup target add wasm32v1-none`). Rust 1.91 or newer is required by the locked `soroban-sdk 30.1.0` dependency (`rust-version = "1.91.0"`); see `README.md` in this directory for build commands and operations notes.
 
 ## Test
 
