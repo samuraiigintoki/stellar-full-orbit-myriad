@@ -174,3 +174,22 @@ fn total_credit_tracks_the_true_sum_and_stays_within_the_pool() {
     assert_eq!(total, 200 + 700 + 200);
     assert!(total <= client.pooled(), "credit must stay within the pool");
 }
+
+#[test]
+fn overflow_is_rejected_instead_of_wrapping() {
+    let env = Env::default();
+    let (_admin, token, cid, client) = setup(&env);
+    // A pool holding the largest i128 makes total + amount overflowable while
+    // the pool balance itself is still a valid i128.
+    mint(&env, &token, &cid, i128::MAX);
+
+    client.reconcile(&1, &1);
+    assert_eq!(client.total_credit(), 1);
+
+    assert_eq!(
+        client.try_reconcile(&1, &i128::MAX),
+        Err(Ok(Error::MathOverflow))
+    );
+    assert_eq!(client.total_credit(), 1);
+    assert_eq!(client.credit_of(&1), 1);
+}

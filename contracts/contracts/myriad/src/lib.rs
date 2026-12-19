@@ -43,6 +43,8 @@ pub enum Error {
     InsufficientCredit = 8,
     /// Reconciling would allocate more than the pool holds.
     OverAllocated = 9,
+    /// The credit arithmetic would overflow or underflow an i128.
+    MathOverflow = 10,
 }
 
 #[contracttype]
@@ -175,7 +177,7 @@ impl Myriad {
         from.require_auth();
         let cfg = Self::cfg(&env)?;
         token::TokenClient::new(&env, &cfg.token).transfer(&from, &to, &amount);
-        Self::add_credit(&env, id, amount);
+        Self::add_credit(&env, id, amount)?;
         Deposit { id, from, amount }.publish(&env);
         Ok(id)
     }
@@ -192,10 +194,11 @@ impl Myriad {
         if credit < amount {
             return Err(Error::InsufficientCredit);
         }
+        let remaining = credit.checked_sub(amount).ok_or(Error::MathOverflow)?;
         env.storage()
             .persistent()
-            .set(&DataKey::Credit(id), &(credit - amount));
-        Self::sub_total(&env, amount);
+            .set(&DataKey::Credit(id), &remaining);
+        Self::sub_total(&env, amount)?;
         token::TokenClient::new(&env, &cfg.token).transfer(
             &env.current_contract_address(),
             MuxedAddress::from(owner.clone()),
@@ -221,10 +224,11 @@ impl Myriad {
             .unwrap_or(0);
         let pooled =
             token::TokenClient::new(&env, &cfg.token).balance(&env.current_contract_address());
-        if total + amount > pooled {
+        let allocated = total.checked_add(amount).ok_or(Error::MathOverflow)?;
+        if allocated > pooled {
             return Err(Error::OverAllocated);
         }
-        Self::add_credit(&env, id, amount);
+        Self::add_credit(&env, id, amount)?;
         Reconcile { id, amount }.publish(&env);
         Ok(())
     }
@@ -249,13 +253,14 @@ impl Myriad {
             .unwrap_or(0)
     }
 
-    fn add_credit(env: &Env, id: u64, amount: i128) {
+    fn add_credit(env: &Env, id: u64, amount: i128) -> Result<(), Error> {
         let credit = env
             .storage()
             .persistent()
             .get::<DataKey, i128>(&DataKey::Credit(id))
             .unwrap_or(0)
-            + amount;
+            .checked_add(amount)
+            .ok_or(Error::MathOverflow)?;
         env.storage()
             .persistent()
             .set(&DataKey::Credit(id), &credit);
@@ -267,18 +272,22 @@ impl Myriad {
             .instance()
             .get::<DataKey, i128>(&DataKey::TotalCredit)
             .unwrap_or(0)
-            + amount;
+            .checked_add(amount)
+            .ok_or(Error::MathOverflow)?;
         env.storage().instance().set(&DataKey::TotalCredit, &total);
+        Ok(())
     }
 
-    fn sub_total(env: &Env, amount: i128) {
+    fn sub_total(env: &Env, amount: i128) -> Result<(), Error> {
         let total = env
             .storage()
             .instance()
             .get::<DataKey, i128>(&DataKey::TotalCredit)
             .unwrap_or(0)
-            - amount;
+            .checked_sub(amount)
+            .ok_or(Error::MathOverflow)?;
         env.storage().instance().set(&DataKey::TotalCredit, &total);
+        Ok(())
     }
 }
 

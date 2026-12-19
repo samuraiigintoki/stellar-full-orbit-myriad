@@ -8,7 +8,7 @@ A deposit address looks like a normal `C…` contract address except it starts w
 64-bit id:
 
 ```
-WAS4ZKXKTCGCQVOORZUZUEAXB7VNUT4HWSGDCXELAW22JSSDWRXGAAAAAAAAAAAAAHFXO
+WBJCLW7X46KVERGB7I4V4JCKBKGT2B7AHRJINWGQBJUVS2Y6SZQQAAAAAAAAAAAAAESM4
 ```
 
 A user sends XLM (or any Stellar Asset Contract token) to that `W…` address from any wallet. The
@@ -29,20 +29,20 @@ The full demo ran on Stellar testnet on 2026-12-19. Record: [`deployments/testne
 
 | item | value |
 |---|---|
-| Myriad contract | `CAS4ZKXKTCGCQVOORZUZUEAXB7VNUT4HWSGDCXELAW22JSSDWRXGAMLO` |
+| Myriad contract | `CBJCLW7X46KVERGB7I4V4JCKBKGT2B7AHRJINWGQBJUVS2Y6SZQQB3OS` |
 | Token | native XLM SAC `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
-| Deposit address for id 1 | `WAS4ZKXKTCGCQVOORZUZUEAXB7VNUT4HWSGDCXELAW22JSSDWRXGAAAAAAAAAAAAAHFXO` |
+| Deposit address for id 1 | `WBJCLW7X46KVERGB7I4V4JCKBKGT2B7AHRJINWGQBJUVS2Y6SZQQAAAAAAAAAAAAAESM4` |
 
 | step | transaction |
 |---|---|
-| upload contract wasm | [`758cd6a5…`](https://stellar.expert/explorer/testnet/tx/758cd6a56cd23195cfa2becac21237c02956a628ce7cb98b3803d39ba87b42fc) |
-| deploy Myriad instance | [`2f2db8db…`](https://stellar.expert/explorer/testnet/tx/2f2db8db552a92d8b31074b66ff4266f3a745285ff65f0cd4106a749e885c8f7) |
-| `init(admin, XLM)` | [`f4a83276…`](https://stellar.expert/explorer/testnet/tx/f4a83276a720fbc355c4a08142f985291f545f17ca8d0feef80c004c1177fd0f) |
-| `register(id=1 → alice)` | [`b47908d5…`](https://stellar.expert/explorer/testnet/tx/b47908d5b7a83a8b2bf883a55eecf63a9be9d8a8c0ff1c4719fdf4bc938b9cdd) |
-| path A: `deposit(from=bob, to=W(id=1), 10 XLM)` | [`5e5f9bd3…`](https://stellar.expert/explorer/testnet/tx/5e5f9bd3a770bddc0b0c9df7cc1d180ad68579e9f741b750aeb8d79609a6cd78) |
-| path B: plain SAC transfer `bob → W(id=1)` 5 XLM (no Myriad call) | [`7401e450…`](https://stellar.expert/explorer/testnet/tx/7401e450eab693ca47b460345553493b8ec09e160a6b47217fd3311acd883b98) |
-| `reconcile(id=1, 5 XLM)` by operator | [`1e15e9b8…`](https://stellar.expert/explorer/testnet/tx/1e15e9b8a7003965df2045b30574422a975ab0e1bbb7e2feb3a87c63c9f6f5a7) |
-| `withdraw(id=1, 15 XLM)` by alice | [`be604e8d…`](https://stellar.expert/explorer/testnet/tx/be604e8d630a001e23fc28704086302b0aed4cd8d03c5c0a3aadad442211781a) |
+| upload contract wasm | [`f899227b…`](https://stellar.expert/explorer/testnet/tx/f899227b02002eae8be980fd766078eaca94a04e516cda05b0d549e3ef382802) |
+| deploy Myriad instance | [`bea73fae…`](https://stellar.expert/explorer/testnet/tx/bea73fae89ac685201d7612dc7c494663edb20e6f43b388e583c59ce6f5937be) |
+| `init(admin, XLM)` | [`952545e8…`](https://stellar.expert/explorer/testnet/tx/952545e8fba2153de05201eccafb84766cd1bf23576770fa3ae491414a952d9c) |
+| `register(id=1 → alice)` | [`8c53c694…`](https://stellar.expert/explorer/testnet/tx/8c53c694fcf76a6c7d42fde18e0e66987c87c432145a4d033a1ed7bd381c9692) |
+| path A: `deposit(from=bob, to=W(id=1), 10 XLM)` | [`1d8d696c…`](https://stellar.expert/explorer/testnet/tx/1d8d696cfae77d4743cc7aad3b1a57eab9ca772db88588fd040cd26130e23256) |
+| path B: plain SAC transfer `bob → W(id=1)` 5 XLM (no Myriad call) | [`f9fd88a0…`](https://stellar.expert/explorer/testnet/tx/f9fd88a0f83d7fa02bc78bb6fa85326870ac68029837cddbed7d8d4933dbffa3) |
+| `reconcile(id=1, 5 XLM)` by operator | [`9f8f37ec…`](https://stellar.expert/explorer/testnet/tx/9f8f37ecc82e92fc0cb2388093d2f0980c9a82e8798c630cee7757daac5c61bc) |
+| `withdraw(id=1, 15 XLM)` by alice | [`7fe10493…`](https://stellar.expert/explorer/testnet/tx/7fe1049357ff0e5e6ec875245cb4405ae6ba822ccd4f34f54d1667595a01c42f) |
 
 Full hashes and observed events are in `deployments/testnet.json`.
 
@@ -108,7 +108,7 @@ import {
   unwrap,
 } from "@myriad/sdk";
 
-const contractId = "CAS4ZKXKTCGCQVOORZUZUEAXB7VNUT4HWSGDCXELAW22JSSDWRXGAMLO";
+const contractId = "CBJCLW7X46KVERGB7I4V4JCKBKGT2B7AHRJINWGQBJUVS2Y6SZQQB3OS";
 const aliceDepositAddress = muxedDepositAddress(contractId, 1n); // W…
 
 const admin = await createMyriadClient({ contractId, signer: operatorKeypair });
